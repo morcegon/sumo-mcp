@@ -1,4 +1,5 @@
 import type { SumoConfig } from './config.js'
+import { normalizeSearchTimeRange } from './time.js'
 
 export class SumoApiError extends Error {
   constructor(public status: number, message: string) {
@@ -63,22 +64,7 @@ export interface Collector {
   [key: string]: unknown
 }
 
-const RELATIVE_TIME_RE = /^-(\d+)([smhd])$/
 const JOB_STATE_DONE = 'DONE GATHERING RESULTS'
-
-function resolveTime(input: string): string {
-  if (input === 'now') return new Date().toISOString()
-
-  const match = input.match(RELATIVE_TIME_RE)
-  if (match) {
-    const amount = parseInt(match[1], 10)
-    const unit = match[2]
-    const ms = { s: 1_000, m: 60_000, h: 3_600_000, d: 86_400_000 }[unit]!
-    return new Date(Date.now() - amount * ms).toISOString()
-  }
-
-  return input
-}
 
 interface PageResult<T> {
   fields: Field[]
@@ -124,10 +110,11 @@ export class SumoClient {
   }
 
   async createSearchJob(query: string, from: string, to: string, timeZone: string): Promise<string> {
+    const timeRange = normalizeSearchTimeRange(from, to, timeZone)
     const result = await this.request<{ id: string }>('POST', '/api/v1/search/jobs', {
       query,
-      from: resolveTime(from),
-      to: resolveTime(to),
+      from: timeRange.from,
+      to: timeRange.to,
       timeZone,
     })
     return result.id

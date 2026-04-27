@@ -22,9 +22,9 @@ export function registerSearchTool(server: McpServer, client: SumoClient) {
     'Search Sumologic logs. Runs a query and returns matching log messages.',
     {
       query: z.string().describe('Sumologic search query (e.g. "_sourceCategory=prod/app | where status >= 500")'),
-      from: z.string().describe('Start time - ISO 8601 or relative (e.g. "-15m", "-1h", "2024-01-01T00:00:00Z")'),
-      to: z.string().describe('End time - ISO 8601 or relative (e.g. "now", "-5m")'),
-      timeZone: z.string().default('UTC').describe('Time zone (e.g. "UTC", "America/New_York")'),
+      from: z.string().describe('Start time: now, relative (-Ns, -Nm, -Nh, -Nd, -Nw), or ISO 8601 with optional milliseconds (e.g. "-15m", "-1h", "2024-01-01T00:00:00Z")'),
+      to: z.string().describe('End time: now, relative (-Ns, -Nm, -Nh, -Nd, -Nw), or ISO 8601 with optional milliseconds (e.g. "now", "-5m")'),
+      timeZone: z.string().default('UTC').describe('Time zone for timezone-naive ISO inputs (e.g. "UTC", "America/New_York")'),
       maxResults: z.number().min(1).max(10000).default(100).describe('Maximum messages to return (default 100)'),
     },
     async ({ query, from, to, timeZone, maxResults }) => {
