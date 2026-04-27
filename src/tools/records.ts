@@ -16,9 +16,9 @@ export function registerRecordsTool(server: McpServer, client: SumoClient) {
     'Run an aggregate Sumologic query and return computed records. Use for queries with count, sum, avg, group by, timeslice, etc.',
     {
       query: z.string().describe('Sumologic aggregate query (must include an aggregation operator)'),
-      from: z.string().describe('Start time - ISO 8601 or relative (e.g. "-15m", "-1h")'),
-      to: z.string().describe('End time - ISO 8601 or relative (e.g. "now", "-5m")'),
-      timeZone: z.string().default('UTC').describe('Time zone (e.g. "UTC", "America/New_York")'),
+      from: z.string().describe('Start time: now, relative (-Ns, -Nm, -Nh, -Nd, -Nw), or ISO 8601 with optional milliseconds (e.g. "-15m", "-1h")'),
+      to: z.string().describe('End time: now, relative (-Ns, -Nm, -Nh, -Nd, -Nw), or ISO 8601 with optional milliseconds (e.g. "now", "-5m")'),
+      timeZone: z.string().default('UTC').describe('Time zone for timezone-naive ISO inputs (e.g. "UTC", "America/New_York")'),
       maxResults: z.number().min(1).max(10000).default(100).describe('Maximum records to return (default 100)'),
     },
     async ({ query, from, to, timeZone, maxResults }) => {

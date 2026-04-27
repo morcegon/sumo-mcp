@@ -7,7 +7,7 @@ A [Model Context Protocol (MCP)](https://modelcontextprotocol.io) server that co
 - **Log Search** — Run Sumo Logic queries and retrieve matching log messages
 - **Aggregate Queries** — Execute queries with `count`, `sum`, `avg`, `group by`, `timeslice`, and other operators
 - **Collector Management** — List all collectors and inspect individual collector details
-- **Flexible Time Ranges** — Supports ISO 8601 timestamps and relative times (`-15m`, `-1h`, `-7d`)
+- **Flexible Time Ranges** — Supports ISO 8601 timestamps and relative times (`now`, `-15m`, `-1h`, `-7d`, `-1w`)
 - **Automatic Pagination** — Handles large result sets transparently (up to 10,000 results)
 - **Async Job Handling** — Manages Sumo Logic's job-based search API with exponential backoff polling
 
@@ -124,6 +124,10 @@ Add to your Cursor MCP settings:
 }
 ```
 
+### Updating MCP Clients
+
+After pulling a new version of this server, run `npm install` if dependencies changed and `npm run build` to refresh `dist/index.js`. Then restart the MCP client or server process so the client loads the rebuilt server and refreshed tool schemas.
+
 ## Tool Reference
 
 ### search_logs
@@ -135,9 +139,9 @@ Search raw log messages from Sumo Logic.
 | Parameter | Type | Required | Default | Description |
 |-----------|------|----------|---------|-------------|
 | `query` | string | yes | — | Sumo Logic search query |
-| `from` | string | yes | — | Start time (ISO 8601 or relative) |
-| `to` | string | yes | — | End time (ISO 8601 or relative) |
-| `timeZone` | string | no | `UTC` | Timezone for the query |
+| `from` | string | yes | — | Start time (`now`, relative, or ISO 8601) |
+| `to` | string | yes | — | End time (`now`, relative, or ISO 8601) |
+| `timeZone` | string | no | `UTC` | Timezone for timezone-naive ISO inputs |
 | `maxResults` | number | no | `100` | Max messages to return (1–10,000) |
 
 **Example queries:**
@@ -196,12 +200,19 @@ The `from` and `to` parameters accept:
 
 | Format | Example | Description |
 |--------|---------|-------------|
-| Relative | `-15m` | 15 minutes ago |
-| Relative | `-1h` | 1 hour ago |
-| Relative | `-7d` | 7 days ago |
-| Relative | `-30s` | 30 seconds ago |
-| Keyword | `now` | Current time |
-| ISO 8601 | `2024-01-15T00:00:00Z` | Absolute timestamp |
+| Keyword | `now` | Current time from the MCP server clock |
+| Relative seconds | `-30s` | 30 seconds ago |
+| Relative minutes | `-15m` | 15 minutes ago |
+| Relative hours | `-1h` | 1 hour ago |
+| Relative days | `-7d` | 7 days ago |
+| Relative weeks | `-1w` | 1 week ago |
+| ISO 8601 with zone | `2024-01-15T00:00:00Z` | Absolute timestamp |
+| ISO 8601 with milliseconds | `2024-01-15T00:00:00.123Z` | Absolute timestamp; milliseconds are removed before calling Sumo Logic |
+| ISO 8601 without zone | `2024-01-15T00:00:00` | Interpreted in the provided `timeZone` |
+
+Before creating a Sumo Logic search job, the server normalizes all accepted time values to second-precision UTC timestamps such as `2024-01-15T00:00:00Z`. This avoids Sumo Search Job API rejections for fractional seconds and gives MCP clients a stable way to use relative time ranges. Relative times use the MCP server's real clock, not any current date stated by the calling LLM.
+
+Timezone-aware parsing is handled with [Luxon](https://www.npmjs.com/package/luxon). Luxon was chosen over Moment.js because Moment's maintainers discourage new Moment usage and describe it as a legacy maintenance-mode project; Luxon has no runtime dependencies and uses the platform `Intl` timezone support.
 
 ## Development
 
@@ -211,6 +222,9 @@ npm install
 
 # Run in development mode (auto-compiles TypeScript)
 npm run dev
+
+# Run tests
+npm test
 
 # Build for production
 npm run build
@@ -226,6 +240,7 @@ src/
   index.ts          # Server entry point — wires config, client, and tools
   config.ts         # Loads and validates environment variables
   client.ts         # Sumo Logic API client with job management
+  time.ts           # Search time parsing, normalization, and validation
   tools/
     search.ts       # search_logs tool
     records.ts      # get_records tool
